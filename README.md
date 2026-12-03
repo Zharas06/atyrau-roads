@@ -15,7 +15,7 @@
 
 - `index.html` — сайт для компьютера (с телефона автоматически открывается мобильная версия).
 - `mobile.html` — версия для телефона.
-- `photos.js`, `photos.json`, папка `photos/` — вкладка «Фото» с фотографиями улиц.
+- `photos.js`, `photos.json`, файлы `foto_*.jpg` — вкладка «Фото» с фотографиями улиц.
 - `config.js` — ключ Google Maps.
 - `roads.geojson` — участки (координаты, начало, конец, длина).
 - `remont_dorog_atyrau.kml` — те же участки для Google Earth и Google My Maps.
