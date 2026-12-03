@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1">
+<title>Ремонт дорог Атырау</title>
+<meta name="theme-color" content="#0B0F14">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+/* Layout: full-screen satellite map, a compact card on top, a bottom sheet with the road sections */
+:root{--ink:#0B0F14;--panel:#121823;--panel-2:#1A2230;--line:#263042;--fg:#EEF1F6;--muted:#8D99AE;--dim:#5D687C;--accent:#FFB000;
+  --display:"Montserrat",-apple-system,system-ui,sans-serif;--body:"IBM Plex Sans",-apple-system,system-ui,sans-serif;
+  --st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px);color-scheme:dark}
+html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none}
+body{background:var(--ink);color:var(--fg);font-family:var(--body);font-size:16px;-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%}
+#map{position:fixed;inset:0;background:#11151b}
+.leaflet-container{font-family:var(--body)}
+.leaflet-control-attribution{font-size:9px}
+
+.card{position:fixed;z-index:1000;top:calc(var(--st) + 10px);left:10px;right:10px;background:rgba(18,24,35,.94);border:1px solid var(--line);
+  border-radius:18px;padding:12px 14px;display:grid;gap:9px;box-shadow:0 12px 30px rgba(0,0,0,.45);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+.top{display:flex;gap:10px;align-items:center}
+.badge{font:800 18px/1 var(--display);color:#0B0F14;border-radius:10px;padding:8px 10px;white-space:nowrap}
+.ctitle{font:700 15px/1.25 var(--display)}
+.csub{color:var(--muted);font-size:12px;margin-top:2px}
+.ends{display:grid;gap:5px;font-size:13px}
+.ends div{display:grid;grid-template-columns:20px 1fr;gap:8px;align-items:center}
+.ends i{font:800 11px/20px var(--display);font-style:normal;text-align:center;border-radius:50%;width:20px;height:20px;color:#0B0F14}
+.ea{background:#4BE07A}.eb{background:#FF5A5A}
+.row{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.pill{font:700 12px var(--display);color:var(--fg);background:var(--panel-2);border-radius:999px;padding:6px 10px;font-variant-numeric:tabular-nums}
+.chips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{all:unset;flex:none;font:800 13px/1 var(--display);color:#0B0F14;border-radius:8px;padding:7px 9px}
+
+.fab{all:unset;position:fixed;z-index:1000;right:12px;width:46px;height:46px;border-radius:14px;background:rgba(18,24,35,.94);border:1px solid var(--line);
+  display:grid;place-items:center;transition:bottom .3s cubic-bezier(.2,.8,.2,1)}
+.fab.z1{bottom:calc(var(--peek) + 128px)} .fab.z2{bottom:calc(var(--peek) + 70px)} .fab.z3{bottom:calc(var(--peek) + 12px)}
+.fab span{font:700 24px/1 var(--display);color:var(--fg)}
+
+.sheet{position:fixed;z-index:1001;left:0;right:0;bottom:0;background:var(--panel);border-top:1px solid var(--line);border-radius:22px 22px 0 0;
+  box-shadow:0 -14px 40px rgba(0,0,0,.45);display:flex;flex-direction:column;height:calc(86% - var(--st));
+  transform:translateY(calc(100% - var(--peek)));transition:transform .32s cubic-bezier(.2,.8,.2,1)}
+:root{--peek:calc(150px + var(--sb))}
+.sheet.open{transform:translateY(0)}
+.sheet.drag{transition:none}
+.grab{padding:10px 0 4px;display:grid;place-items:center;touch-action:none}
+.grab i{width:42px;height:5px;border-radius:3px;background:#3A4760}
+.shead{display:flex;justify-content:space-between;align-items:baseline;padding:2px 16px 8px}
+.shead b{font:800 17px var(--display)}
+.shead span{font:600 13px var(--display);color:var(--muted);font-variant-numeric:tabular-nums}
+.strip{display:flex;gap:8px;overflow-x:auto;padding:2px 16px 12px;scrollbar-width:none;touch-action:pan-x}
+.strip::-webkit-scrollbar{display:none}
+.nchip{all:unset;flex:none;min-width:48px;height:44px;box-sizing:border-box;border-radius:11px;display:grid;place-items:center;
+  font:800 16px var(--display);color:#9AA6BA;background:var(--panel-2);border:2px solid transparent}
+.nchip.on{color:#0B0F14}
+.allbtn{all:unset;flex:none;height:44px;box-sizing:border-box;padding:0 14px;border-radius:11px;display:grid;place-items:center;font:700 14px var(--display);border:1px solid var(--line)}
+.allbtn.on{background:var(--fg);color:var(--ink)}
+.search{margin:4px 16px 10px;display:block}
+.search input{width:100%;box-sizing:border-box;background:var(--panel-2);border:1px solid var(--line);border-radius:12px;color:var(--fg);
+  font:500 16px var(--body);padding:12px 14px;outline:none;-webkit-appearance:none}
+.list{overflow-y:auto;flex:1;min-height:0;padding:0 10px calc(16px + var(--sb));overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+.r{all:unset;box-sizing:border-box;width:100%;display:grid;grid-template-columns:24px 44px 1fr auto;align-items:center;gap:10px;padding:9px 8px;border-radius:12px;min-height:56px}
+.r.on{background:var(--panel-2)}
+.check{width:22px;height:22px;border-radius:7px;border:2px solid #3A4760;box-sizing:border-box;display:grid;place-items:center}
+.r.on .check{border-color:transparent}.check svg{opacity:0}.r.on .check svg{opacity:1}
+.num{font:800 15px/1 var(--display);color:#0B0F14;border-radius:9px;padding:9px 0;text-align:center}
+.r:not(.on) .num{filter:saturate(.5) brightness(.78)}
+.rname{font-size:14px;color:#C9D1DE;min-width:0;overflow-wrap:anywhere}.r.on .rname{color:var(--fg);font-weight:600}
+.rname small{display:block;color:var(--dim);font-size:12px}
+.rlen{font:600 12px var(--display);color:var(--muted)}
+.foot{color:var(--dim);font-size:12px;padding:10px 8px}
+.foot a{color:var(--muted)}
+.pin{width:24px;height:24px;border-radius:50%;border:2.5px solid #fff;display:grid;place-items:center;font:800 11px var(--display);color:#0B0F14;box-shadow:0 2px 6px rgba(0,0,0,.5)}
+</style>
+</head>
+<body>
+<div id="map"></div>
+<div class="card" id="card"></div>
+<button class="fab z1" id="zin" type="button" aria-label="Приблизить"><span>+</span></button>
+<button class="fab z2" id="zout" type="button" aria-label="Отдалить"><span>−</span></button>
+<button class="fab z3" id="fit" type="button" aria-label="Показать выбранные участки">
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#EEF1F6" stroke-width="2.2" stroke-linecap="round"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg>
+</button>
+<section class="sheet" id="sheet" aria-label="Участки ремонта">
+  <div class="grab" id="grab"><i></i></div>
+  <div class="shead"><b>Ремонт дорог</b><span id="tot"></span></div>
+  <div class="strip" id="strip"></div>
+  <label class="search" for="q"><input id="q" type="search" placeholder="Улица или номер" autocomplete="off" aria-label="Поиск улицы"></label>
+  <div class="list" id="list"></div>
+</section>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+(async function(){
+const card=document.getElementById('card'), sheet=document.getElementById('sheet'), strip=document.getElementById('strip'), list=document.getElementById('list');
+const G=await (await fetch('roads.geojson')).json();
+const R=G.features.map(f=>({...f.properties, lines:f.geometry.coordinates.map(s=>s.map(([lon,lat])=>[lat,lon]))}));
+const byN=n=>R.find(r=>r.n===n);
+const km=m=>(m/1000).toLocaleString('ru-RU',{minimumFractionDigits:2,maximumFractionDigits:2});
+const title=r=>/^(Трасса|мкр)/.test(r.name)?r.name:'ул. '+r.name;
+const haptic=()=>{try{navigator.vibrate&&navigator.vibrate(8)}catch(e){}};
+document.getElementById('tot').textContent=`${R.length} участков · ${km(R.reduce((s,r)=>s+r.length_m,0))} км`;
+
+/* ---------- map (layered Esri imagery so missing detail never shows the "not available" picture) ---------- */
+const map=L.map('map',{zoomControl:false,zoomSnap:0.25,maxZoom:18,attributionControl:true}).setView([47.11,51.92],12);
+const IMG='https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}?blankTile=false';
+L.tileLayer(IMG,{maxZoom:19,maxNativeZoom:14,attribution:'Esri World Imagery'}).addTo(map);
+L.tileLayer(IMG,{maxZoom:19,maxNativeZoom:16,minZoom:15}).addTo(map);
+L.tileLayer(IMG,{maxZoom:19,maxNativeZoom:17,minZoom:17}).addTo(map);
+L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}?blankTile=false',{maxZoom:19,maxNativeZoom:17,opacity:.55}).addTo(map);
+L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}?blankTile=false',{maxZoom:19,maxNativeZoom:17}).addTo(map);
+const layer=L.layerGroup().addTo(map);
+const pin=(ll,txt,c)=>L.marker(ll,{icon:L.divIcon({className:'',html:`<div class="pin" style="background:${c}">${txt}</div>`,iconSize:[24,24],iconAnchor:[12,12]})});
+document.getElementById('zin').onclick=()=>map.zoomIn();
+document.getElementById('zout').onclick=()=>map.zoomOut();
+document.getElementById('fit').onclick=()=>fit(sel.length?sel:R);
+map.on('click',()=>setOpen(false));
+function fit(rs){ map.invalidateSize();
+  const top=card.getBoundingClientRect().bottom+12, bottom=innerHeight-sheet.getBoundingClientRect().top+12;
+  map.fitBounds(L.latLngBounds(rs.flatMap(r=>r.lines.flat())),{paddingTopLeft:[24,top],paddingBottomRight:[24,bottom],maxZoom:17});}
+function draw(){ layer.clearLayers(); const w=sel.length>3;
+  sel.forEach(r=>r.lines.forEach(l=>{L.polyline(l,{color:'#fff',opacity:.55,weight:w?7:10}).addTo(layer);
+    L.polyline(l,{color:r.color,opacity:.78,weight:w?4.5:6.5}).on('click',e=>{L.DomEvent.stopPropagation(e); solo(r);}).addTo(layer);}));
+  if(sel.length===1){const l=sel[0].lines[0]; pin(l[0],'A','#4BE07A').addTo(layer); pin(l.at(-1),'Б','#FF5A5A').addTo(layer);}
+  else sel.forEach(r=>{const l=r.lines[0]; pin(l[Math.floor(l.length/2)],r.n,r.color).on('click',e=>{L.DomEvent.stopPropagation(e); solo(r);}).addTo(layer);});}
+
+/* ---------- bottom sheet ---------- */
+function setOpen(o){sheet.classList.toggle('open',o);}
+(()=>{const g=document.getElementById('grab'); let y0=null, base=0, moved=0;
+  g.addEventListener('pointerdown',e=>{g.setPointerCapture(e.pointerId); y0=e.clientY; moved=0; sheet.classList.add('drag');
+    base=sheet.classList.contains('open')?0:sheet.getBoundingClientRect().top-(innerHeight-sheet.offsetHeight);});
+  g.addEventListener('pointermove',e=>{if(y0===null) return; const dy=e.clientY-y0; moved=Math.abs(dy); sheet.style.transform=`translateY(${Math.max(0,base+dy)}px)`;});
+  const end=e=>{if(y0===null) return; const dy=e.clientY-y0; sheet.classList.remove('drag'); sheet.style.transform='';
+    setOpen(moved<6?!sheet.classList.contains('open'):dy<0); y0=null;};
+  g.addEventListener('pointerup',end); g.addEventListener('pointercancel',end);})();
+
+/* ---------- selection ---------- */
+let sel=[];
+const isSel=r=>sel.includes(r);
+function setSel(rs,doFit=true){sel=rs.slice(); draw(); renderCard(); renderSheet();
+  if(doFit&&sel.length) requestAnimationFrame(()=>fit(sel));
+  try{history.replaceState(null,'',sel.length===R.length?'#all':sel.length?'#r-'+sel.map(r=>r.n).join('-'):location.pathname);}catch(e){}}
+const toggle=r=>{haptic(); setSel(isSel(r)?sel.filter(x=>x!==r):[...sel,r]);};
+function solo(r){haptic(); setOpen(false); setSel([r]);}
+function renderSheet(){
+  const allOn=sel.length===R.length; strip.innerHTML='';
+  const a=document.createElement('button'); a.type='button'; a.className='allbtn'+(allOn?' on':''); a.textContent=allOn?'Все ✓':'Все';
+  a.onclick=()=>{haptic(); setSel(allOn?[]:R.slice(),!allOn);}; strip.appendChild(a);
+  R.forEach(r=>{const b=document.createElement('button'); b.type='button'; b.className='nchip'+(isSel(r)?' on':''); b.textContent=r.n;
+    b.setAttribute('aria-label',`Участок ${r.n}: ${r.name}`); b.setAttribute('aria-pressed',isSel(r));
+    if(isSel(r)) b.style.background=r.color; else b.style.borderColor=r.color+'66';
+    b.onclick=()=>toggle(r); strip.appendChild(b);});
+  buildList(document.getElementById('q').value);}
+function buildList(f){const q=(f||'').trim().toLowerCase(); list.innerHTML='';
+  const rs=R.filter(r=>!q||String(r.n)===q||r.name.toLowerCase().includes(q)||r.start.toLowerCase().includes(q)||r.end.toLowerCase().includes(q));
+  if(!rs.length){list.innerHTML=`<div class="foot">Ничего не найдено. Попробуйте номер или название улицы.</div>`; return;}
+  rs.forEach(r=>{const b=document.createElement('button'); b.type='button'; b.className='r'+(isSel(r)?' on':''); b.setAttribute('role','checkbox'); b.setAttribute('aria-checked',isSel(r));
+    b.innerHTML=`<span class="check" style="background:${isSel(r)?r.color:'transparent'}"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#0B0F14" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg></span>
+      <span class="num" style="background:${r.color}">${r.n}</span><span class="rname">${r.name}<small>${r.start} → ${r.end}</small></span><span class="rlen">${km(r.length_m)}</span>`;
+    b.onclick=()=>toggle(r); list.appendChild(b);});
+  const f_=document.createElement('div'); f_.className='foot';
+  f_.innerHTML='Снимок: Esri World Imagery. Участки выровнены по улицам OpenStreetMap. <a href="index.html?desktop=1">Версия для компьютера</a>'; list.appendChild(f_);}
+document.getElementById('q').addEventListener('input',e=>buildList(e.target.value));
+document.getElementById('q').addEventListener('focus',()=>setOpen(true));
+function renderCard(){
+  if(!sel.length){card.innerHTML='<div class="ctitle">Выберите участок</div><div class="csub">Внизу нажмите номер или «Все». Можно выбрать несколько.</div>'; return;}
+  if(sel.length===1){const r=sel[0];
+    card.innerHTML=`<div class="top"><div class="badge" style="background:${r.color}">№${r.n}</div><div style="min-width:0"><div class="ctitle">${title(r)}</div></div></div>
+      <div class="ends"><div><i class="ea">A</i><span>${r.start}</span></div><div><i class="eb">Б</i><span>${r.end}</span></div></div>
+      <div class="row"><span class="pill">${km(r.length_m)} км</span><span class="pill">${Math.round(r.length_m)} м</span><span class="pill">${r.n} из ${R.length}</span></div>`; return;}
+  card.innerHTML=`<div class="ctitle">${sel.length===R.length?'Все участки ремонта':'Выбрано участков: '+sel.length}</div>
+    <div class="row"><span class="pill">${km(sel.reduce((s,r)=>s+r.length_m,0))} км</span></div>
+    <div class="chips">${sel.slice().sort((a,b)=>a.n-b.n).map(r=>`<button class="chip" data-n="${r.n}" style="background:${r.color}">${r.n}</button>`).join('')}</div>`;
+  card.querySelectorAll('.chip').forEach(b=>b.onclick=()=>solo(byN(+b.dataset.n)));}
+
+function fromHash(){if(location.hash==='#all') return R.slice(); const m=/^#r-([0-9-]+)$/.exec(location.hash); return m?m[1].split('-').map(Number).map(byN).filter(Boolean):null;}
+setSel(fromHash()||R.slice());
+addEventListener('hashchange',()=>{const rs=fromHash(); if(rs) setSel(rs);});
+addEventListener('resize',()=>map.invalidateSize());
+})();
+</script>
+<script src="photos.js"></script>
+</body>
+</html>

@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Ремонт дорог Атырау</title>
+<meta name="theme-color" content="#0B0F14">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+:root{--ink:#0B0F14;--panel:#121823;--panel-2:#1A2230;--line:#263042;--fg:#EEF1F6;--muted:#8D99AE;--dim:#5D687C;--accent:#FFB000;
+  --display:"Montserrat",-apple-system,"Segoe UI",system-ui,sans-serif;--body:"IBM Plex Sans",-apple-system,"Segoe UI",system-ui,sans-serif;color-scheme:dark}
+html,body{height:100%;margin:0}
+body{background:var(--ink);color:var(--fg);font-family:var(--body);font-size:15px;overflow:hidden;-webkit-tap-highlight-color:transparent}
+.app{display:grid;grid-template-columns:350px 1fr;height:100%}
+aside{background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0;min-width:0;
+  padding-left:env(safe-area-inset-left,0px)}
+.head{padding:20px 20px 12px;display:grid;gap:6px}
+.eyebrow{font:600 11px/1 var(--display);letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+h1{margin:0;font:800 24px/1.15 var(--display)}
+.totals{display:flex;gap:16px}
+.totals b{display:block;font:800 22px/1.1 var(--display);font-variant-numeric:tabular-nums}
+.totals span{font:600 11px var(--display);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.tools{display:flex;gap:8px;padding:4px 20px 10px}
+.search{flex:1;min-width:0}
+.search input{width:100%;box-sizing:border-box;background:var(--panel-2);border:1px solid var(--line);border-radius:12px;color:var(--fg);font:500 15px var(--body);padding:10px 12px;outline:none}
+.search input:focus-visible{border-color:var(--accent)}
+.btn{all:unset;box-sizing:border-box;cursor:pointer;background:var(--panel-2);border:1px solid var(--line);border-radius:10px;padding:9px 12px;font:700 13px var(--display);color:var(--fg);white-space:nowrap}
+.btn:hover{border-color:#3A4760}.btn:focus-visible,.r:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.btn.on{background:var(--fg);color:var(--ink)}
+.list{overflow-y:auto;padding:0 10px 16px;flex:1;min-height:0}
+.r{all:unset;box-sizing:border-box;width:100%;display:grid;grid-template-columns:22px 40px 1fr auto;align-items:center;gap:10px;padding:8px;border-radius:10px;cursor:pointer}
+.r:hover{background:var(--panel-2)}.r.on{background:var(--panel-2);box-shadow:inset 0 0 0 1px var(--line)}
+.check{width:20px;height:20px;border-radius:6px;border:2px solid #3A4760;box-sizing:border-box;display:grid;place-items:center}
+.r.on .check{border-color:transparent}.check svg{opacity:0}.r.on .check svg{opacity:1}
+.num{font:800 14px/1 var(--display);color:#0B0F14;border-radius:8px;padding:8px 0;text-align:center}
+.r:not(.on) .num{filter:saturate(.55) brightness(.8)}
+.rname{font-size:14px;color:#C9D1DE;min-width:0;overflow-wrap:anywhere}.r.on .rname{color:var(--fg);font-weight:600}
+.rname small{display:block;color:var(--dim);font-size:12px}
+.rlen{font:600 12px var(--display);color:var(--muted);font-variant-numeric:tabular-nums}
+.note{padding:12px 20px 16px;color:var(--dim);font-size:12px;border-top:1px solid var(--line)}
+.mapwrap{position:relative;min-width:0;min-height:0}
+#map{position:absolute;inset:0;background:#11151b}
+.card{position:absolute;z-index:1000;left:16px;top:16px;max-width:min(440px,calc(100% - 100px));max-height:calc(100% - 100px);overflow:auto;
+  background:rgba(14,18,26,.93);border:1px solid var(--line);border-radius:18px;padding:14px 16px;display:grid;gap:12px;box-shadow:0 18px 40px rgba(0,0,0,.4);backdrop-filter:blur(8px)}
+.top{display:flex;gap:12px;align-items:center}
+.badge{font:800 22px/1 var(--display);color:#0B0F14;border-radius:12px;padding:10px 12px;white-space:nowrap}
+.ctitle{font:700 17px/1.25 var(--display)}.csub{color:var(--muted);font-size:13px;margin-top:3px}
+.ends{display:grid;gap:6px}.ends div{display:grid;grid-template-columns:24px 64px 1fr;gap:8px;align-items:center;font-size:14px}
+.ends i{font:800 12px/24px var(--display);font-style:normal;text-align:center;border-radius:50%;width:24px;height:24px;color:#0B0F14}
+.ea{background:#4BE07A}.eb{background:#FF5A5A}
+.ends span{font:600 11px var(--display);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.fact b{display:block;font:800 22px/1.1 var(--display);font-variant-numeric:tabular-nums}
+.fact span{font:600 11px var(--display);letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{all:unset;cursor:pointer;font:800 13px/1 var(--display);color:#0B0F14;border-radius:8px;padding:7px 9px}
+.nav{display:flex;gap:8px;flex-wrap:wrap}
+.pin{width:26px;height:26px;border-radius:50%;border:2.5px solid #fff;display:grid;place-items:center;font:800 12px var(--display);color:#0B0F14;box-shadow:0 2px 6px rgba(0,0,0,.5)}
+.leaflet-container{font-family:var(--body)}
+@media (max-width:820px){
+  .app{grid-template-columns:1fr;grid-template-rows:56% 44%}
+  .mapwrap{grid-row:1} aside{grid-row:2;border-right:0;border-top:1px solid var(--line);border-radius:18px 18px 0 0}
+  .head{padding:12px 16px 6px} h1{font-size:19px} .totals b{font-size:18px} .tools{padding:4px 16px 8px}
+  .list{padding:0 8px calc(12px + env(safe-area-inset-bottom,0px))} .note{display:none}
+  .card{top:10px;left:10px;right:10px;max-width:none;padding:10px 12px;gap:8px;max-height:48%}
+  .card .csub,.card .chips{display:none} .badge{font-size:18px;padding:8px 10px} .ctitle{font-size:15px} .card .btn{padding:7px 10px;font-size:12px}
+}
+</style>
+<script>
+// phones open the mobile version; ?desktop=1 keeps the full page
+if(!/[?&]desktop=1/.test(location.search) && (matchMedia('(max-width: 820px)').matches || /iPhone|Android.+Mobile/.test(navigator.userAgent)))
+  location.replace('mobile.html'+location.hash);
+</script>
+<script src="config.js"></script>
+</head>
+<body>
+<div class="app">
+  <aside>
+    <div class="head">
+      <div class="eyebrow">Атырау · ремонт дорог</div>
+      <h1>Участки ремонта</h1>
+      <div class="totals"><div><b id="tCount">–</b><span>участков</span></div><div><b id="tLen">–</b><span>км всего</span></div></div>
+    </div>
+    <div class="tools">
+      <label class="search" for="q"><input id="q" type="search" placeholder="Улица или номер" autocomplete="off" aria-label="Поиск улицы"></label>
+      <button class="btn" id="all" type="button">Все</button>
+    </div>
+    <div class="list" id="list"></div>
+    <div class="note" id="note"></div>
+  </aside>
+  <div class="mapwrap"><div id="map"></div><div class="card" id="card"></div></div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+(async function(){
+const list=document.getElementById('list'), card=document.getElementById('card');
+const G=await (await fetch('roads.geojson')).json();
+const R=G.features.map(f=>({...f.properties, lines:f.geometry.coordinates.map(s=>s.map(([lon,lat])=>[lat,lon]))}));
+const byN=n=>R.find(r=>r.n===n);
+const km=m=>(m/1000).toLocaleString('ru-RU',{minimumFractionDigits:2,maximumFractionDigits:2});
+const title=r=>/^(Трасса|мкр)/.test(r.name)?r.name:'ул. '+r.name;
+document.getElementById('tCount').textContent=R.length;
+document.getElementById('tLen').textContent=km(R.reduce((s,r)=>s+r.length_m,0));
+
+/* ---------- map engine: Google Maps when a key is set, otherwise Leaflet + Esri satellite ---------- */
+const KEY=(window.GOOGLE_MAPS_KEY||'').trim();
+let M;  // {draw(sel), fit(sel)}
+if(KEY){
+  document.getElementById('note').textContent='Карта: Google Maps.';
+  await new Promise((res,rej)=>{window.__gm=res; const s=document.createElement('script');
+    s.src=`https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(KEY)}&language=ru&region=KZ&callback=__gm`; s.async=true; s.onerror=rej; document.head.appendChild(s);});
+  const map=new google.maps.Map(document.getElementById('map'),{center:{lat:47.11,lng:51.92},zoom:12,mapTypeId:'hybrid',
+    streetViewControl:true,fullscreenControl:false,mapTypeControl:true,mapTypeControlOptions:{position:google.maps.ControlPosition.RIGHT_TOP},gestureHandling:'greedy'});
+  let objs=[];
+  const pin=(pos,txt,c)=>new google.maps.Marker({position:pos,map,label:{text:txt,color:'#0B0F14',fontWeight:'800'},
+    icon:{path:google.maps.SymbolPath.CIRCLE,scale:12,fillColor:c,fillOpacity:1,strokeColor:'#fff',strokeWeight:2.5}});
+  M={draw(sel){objs.forEach(o=>o.setMap(null)); objs=[];
+      sel.forEach(r=>r.lines.forEach(l=>{const path=l.map(([lat,lng])=>({lat,lng}));
+        objs.push(new google.maps.Polyline({path,map,strokeColor:'#fff',strokeOpacity:.55,strokeWeight:sel.length>3?8:11,zIndex:1}));
+        const p=new google.maps.Polyline({path,map,strokeColor:r.color,strokeOpacity:.78,strokeWeight:sel.length>3?5:7,zIndex:2});
+        p.addListener('click',()=>solo(r)); objs.push(p);}));
+      if(sel.length===1){const l=sel[0].lines[0]; objs.push(pin({lat:l[0][0],lng:l[0][1]},'A','#4BE07A'),pin({lat:l.at(-1)[0],lng:l.at(-1)[1]},'Б','#FF5A5A'));}
+      else sel.forEach(r=>{const l=r.lines[0], m=l[Math.floor(l.length/2)]; const k=pin({lat:m[0],lng:m[1]},String(r.n),r.color); k.addListener('click',()=>solo(r)); objs.push(k);});},
+    fit(sel){const b=new google.maps.LatLngBounds(); sel.forEach(r=>r.lines.flat().forEach(([lat,lng])=>b.extend({lat,lng})));
+      map.fitBounds(b,{top:card.offsetHeight+24,left:30,right:30,bottom:30});}};
+}else{
+  document.getElementById('note').textContent='Снимок: Esri World Imagery, подписи: Esri. Участки перенесены со скриншотов и выровнены по улицам OpenStreetMap.';
+  const map=L.map('map',{zoomControl:false,attributionControl:true,zoomSnap:0.25,maxZoom:18}).setView([47.11,51.92],12);
+  L.control.zoom({position:'bottomright'}).addTo(map);
+  // Esri has no detailed imagery for parts of Atyrau. blankTile=false makes such tiles fail instead of showing
+  // the "Map data not yet available" picture, and the coarser layers underneath show through.
+  const IMG='https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}?blankTile=false';
+  L.tileLayer(IMG,{maxZoom:19,maxNativeZoom:14,attribution:'Esri World Imagery'}).addTo(map);
+  L.tileLayer(IMG,{maxZoom:19,maxNativeZoom:16,minZoom:15}).addTo(map);
+  L.tileLayer(IMG,{maxZoom:19,maxNativeZoom:17,minZoom:17}).addTo(map);
+  L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}?blankTile=false',{maxZoom:19,maxNativeZoom:17,opacity:.55}).addTo(map);
+  L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}?blankTile=false',{maxZoom:19,maxNativeZoom:17}).addTo(map);
+  const layer=L.layerGroup().addTo(map);
+  addEventListener('resize',()=>map.invalidateSize());
+  const pin=(ll,txt,c)=>L.marker(ll,{icon:L.divIcon({className:'',html:`<div class="pin" style="background:${c}">${txt}</div>`,iconSize:[26,26],iconAnchor:[13,13]})});
+  M={draw(sel){layer.clearLayers(); const w=sel.length>3;
+      sel.forEach(r=>r.lines.forEach(l=>{L.polyline(l,{color:'#fff',opacity:.55,weight:w?8:11}).addTo(layer);
+        L.polyline(l,{color:r.color,opacity:.78,weight:w?5:7}).on('click',()=>solo(r)).bindTooltip(`${r.n}. ${title(r)}`,{sticky:true}).addTo(layer);}));
+      if(sel.length===1){const l=sel[0].lines[0]; pin(l[0],'A','#4BE07A').addTo(layer); pin(l.at(-1),'Б','#FF5A5A').addTo(layer);}
+      else sel.forEach(r=>{const l=r.lines[0]; pin(l[Math.floor(l.length/2)],r.n,r.color).on('click',()=>solo(r)).addTo(layer);});},
+    fit(sel){map.invalidateSize(); map.fitBounds(L.latLngBounds(sel.flatMap(r=>r.lines.flat())),{paddingTopLeft:[30,card.offsetHeight+24],paddingBottomRight:[30,30]});}};
+}
+
+/* ---------- selection, list, card ---------- */
+let sel=[];
+const isSel=r=>sel.includes(r);
+function setSel(rs,fit=true){sel=rs.slice(); M.draw(sel); renderCard(); sync(); if(fit&&sel.length) requestAnimationFrame(()=>M.fit(sel));
+  try{history.replaceState(null,'',sel.length===R.length?'#all':sel.length?'#r-'+sel.map(r=>r.n).join('-'):location.pathname);}catch(e){}}
+const toggle=r=>setSel(isSel(r)?sel.filter(x=>x!==r):[...sel,r]);
+const solo=r=>setSel([r]);
+document.getElementById('all').onclick=()=>setSel(sel.length===R.length?[]:R.slice());
+function buildList(f=''){const q=f.trim().toLowerCase(); list.innerHTML='';
+  R.filter(r=>!q||String(r.n)===q||r.name.toLowerCase().includes(q)||r.start.toLowerCase().includes(q)||r.end.toLowerCase().includes(q)).forEach(r=>{
+    const b=document.createElement('button'); b.type='button'; b.className='r'; b.dataset.n=r.n; b.setAttribute('role','checkbox');
+    b.innerHTML=`<span class="check"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#0B0F14" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg></span>
+      <span class="num" style="background:${r.color}">${r.n}</span><span class="rname">${r.name}<small>${r.start} → ${r.end}</small></span><span class="rlen">${km(r.length_m)} км</span>`;
+    b.onclick=()=>toggle(r); list.appendChild(b);});
+  if(!list.children.length) list.innerHTML=`<div class="note" style="border:0">Ничего не найдено по запросу «${f}».</div>`; sync();}
+function sync(){list.querySelectorAll('.r').forEach(b=>{const r=byN(+b.dataset.n),on=isSel(r); b.classList.toggle('on',on); b.setAttribute('aria-checked',on);
+    b.querySelector('.check').style.background=on?r.color:'transparent';});
+  const a=document.getElementById('all'), on=sel.length===R.length; a.classList.toggle('on',on); a.textContent=on?'Все ✓':'Все';}
+document.getElementById('q').addEventListener('input',e=>buildList(e.target.value));
+function renderCard(){
+  if(!sel.length){card.innerHTML='<div class="ctitle">Выберите участок</div><div class="csub">Отметьте участки в списке или нажмите «Все».</div>'; return;}
+  if(sel.length===1){const r=sel[0];
+    card.innerHTML=`<div class="top"><div class="badge" style="background:${r.color}">№${r.n}</div><div><div class="ctitle">${title(r)}</div><div class="csub">Участок ремонта ${r.n} из ${R.length}</div></div></div>
+      <div class="ends"><div><i class="ea">A</i><span>Начало</span><b>${r.start}</b></div><div><i class="eb">Б</i><span>Конец</span><b>${r.end}</b></div></div>
+      <div class="fact"><b>${km(r.length_m)} км</b><span>протяжённость · ${Math.round(r.length_m)} м</span></div>
+      <div class="nav"><button class="btn" id="prev">Предыдущий</button><button class="btn" id="next">Следующий</button><button class="btn" id="sall">Все участки</button></div>`;
+    card.querySelector('#prev').onclick=()=>solo(R[(r.n-2+R.length)%R.length]); card.querySelector('#next').onclick=()=>solo(R[r.n%R.length]);
+    card.querySelector('#sall').onclick=()=>setSel(R.slice()); return;}
+  card.innerHTML=`<div><div class="ctitle">${sel.length===R.length?'Все участки ремонта':'Выбрано участков: '+sel.length}</div><div class="csub">Нажмите номер, чтобы открыть один участок</div></div>
+    <div class="chips">${sel.slice().sort((a,b)=>a.n-b.n).map(r=>`<button class="chip" data-n="${r.n}" style="background:${r.color}" title="${r.name}">${r.n}</button>`).join('')}</div>
+    <div class="fact"><b>${km(sel.reduce((s,r)=>s+r.length_m,0))} км</b><span>общая протяжённость</span></div>
+    <div class="nav"><button class="btn" id="clr">Сбросить выбор</button></div>`;
+  card.querySelectorAll('.chip').forEach(b=>b.onclick=()=>solo(byN(+b.dataset.n))); card.querySelector('#clr').onclick=()=>setSel([],false);}
+function fromHash(){if(location.hash==='#all') return R.slice(); const m=/^#r-([0-9-]+)$/.exec(location.hash); return m?m[1].split('-').map(Number).map(byN).filter(Boolean):null;}
+buildList(); setSel(fromHash()||R.slice());
+addEventListener('hashchange',()=>{const rs=fromHash(); if(rs) setSel(rs);});
+})();
+</script>
+<script src="photos.js"></script>
+</body>
+</html>
